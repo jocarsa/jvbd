@@ -9,6 +9,7 @@
 #include <sys/types.h>
 #include <unistd.h>
 #include <limits.h>
+#include <dirent.h>
 
 static const char *RAIZ = "/var/jvbd";
 
@@ -21,6 +22,9 @@ static void ayuda(void){
         "  jvbd crear_coleccion <basedatos> <coleccion>\n"
         "  jvbd insertar <basedatos> <coleccion> <documento> \"<markdown>\"\n"
         "  jvbd leer <basedatos> <coleccion> <documento>\n"
+        "  jvbd listar_bds\n"
+        "  jvbd listar_colecciones <basedatos>\n"
+        "  jvbd listar_documentos <basedatos> <coleccion>\n"
     );
 }
 
@@ -40,6 +44,15 @@ static int nombre_seguro(const char *s){
     if(strcmp(s, ".") == 0 || strcmp(s, "..") == 0) return 0;
     if(strstr(s, "..") != NULL) return 0;
     return 1;
+}
+
+/* Acepta "factura1" o "factura1.md" -> "factura1" */
+static void normalizar_doc(char *out, size_t outsz, const char *doc){
+    snprintf(out, outsz, "%s", doc ? doc : "");
+    size_t n = strlen(out);
+    if(n > 3 && strcmp(out + (n - 3), ".md") == 0){
+        out[n - 3] = '\0';
+    }
 }
 
 /* ===================== DIRECTORIOS ===================== */
@@ -69,6 +82,74 @@ static int ruta_coleccion(char out[PATH_MAX], const char *bd, const char *col){
 static int ruta_documento(char out[PATH_MAX], const char *bd, const char *col, const char *doc){
     if(!nombre_seguro(bd) || !nombre_seguro(col) || !nombre_seguro(doc)) return -1;
     return snprintf(out, PATH_MAX, "%s/%s/%s/%s.md", RAIZ, bd, col, doc) < PATH_MAX ? 0 : -1;
+}
+
+/* ===================== LISTADOS ===================== */
+
+static int es_directorio(const char *ruta){
+    struct stat st;
+    if(stat(ruta, &st) != 0) return 0;
+    return S_ISDIR(st.st_mode);
+}
+
+static int es_fichero(const char *ruta){
+    struct stat st;
+    if(stat(ruta, &st) != 0) return 0;
+    return S_ISREG(st.st_mode);
+}
+
+static int listar_directorios_en(const char *ruta_base){
+    DIR *d = opendir(ruta_base);
+    if(!d){
+        fprintf(stderr, "No se pudo abrir '%s': %s\n", ruta_base, strerror(errno));
+        return 1;
+    }
+
+    struct dirent *e;
+    while((e = readdir(d)) != NULL){
+        if(strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0) continue;
+
+        char ruta[PATH_MAX];
+        if(snprintf(ruta, PATH_MAX, "%s/%s", ruta_base, e->d_name) >= PATH_MAX) continue;
+
+        if(es_directorio(ruta)){
+            puts(e->d_name);
+        }
+    }
+
+    closedir(d);
+    return 0;
+}
+
+static int listar_documentos_md_en(const char *ruta_base){
+    DIR *d = opendir(ruta_base);
+    if(!d){
+        fprintf(stderr, "No se pudo abrir '%s': %s\n", ruta_base, strerror(errno));
+        return 1;
+    }
+
+    struct dirent *e;
+    while((e = readdir(d)) != NULL){
+        if(strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0) continue;
+
+        char ruta[PATH_MAX];
+        if(snprintf(ruta, PATH_MAX, "%s/%s", ruta_base, e->d_name) >= PATH_MAX) continue;
+
+        if(!es_fichero(ruta)) continue;
+
+        // Solo .md
+        size_t n = strlen(e->d_name);
+        if(n > 3 && strcmp(e->d_name + (n - 3), ".md") == 0){
+            // imprime SIN extensión (más limpio para usar con "leer")
+            char nombre[NAME_MAX];
+            snprintf(nombre, sizeof(nombre), "%s", e->d_name);
+            nombre[n - 3] = '\0';
+            puts(nombre);
+        }
+    }
+
+    closedir(d);
+    return 0;
 }
 
 /* ===================== COMANDOS ===================== */
@@ -102,7 +183,10 @@ static int crear_coleccion(const char *bd, const char *col){
     return 0;
 }
 
-static int insertar_doc(const char *bd, const char *col, const char *doc, const char *contenido){
+static int insertar_doc(const char *bd, const char *col, const char *doc_in, const char *contenido){
+    char doc[256];
+    normalizar_doc(doc, sizeof(doc), doc_in);
+
     char rbd[PATH_MAX], rcol[PATH_MAX], rdoc[PATH_MAX];
     if(ruta_bd(rbd, bd) != 0 || ruta_coleccion(rcol, bd, col) != 0 || ruta_documento(rdoc, bd, col, doc) != 0){
         fprintf(stderr, "Nombre inválido.\n");
@@ -119,12 +203,15 @@ static int insertar_doc(const char *bd, const char *col, const char *doc, const 
     }
 
     if(contenido) fputs(contenido, f);
-    fputc('\n', f);
+    if(!contenido || (contenido[0] && contenido[strlen(contenido)-1] != '\n')) fputc('\n', f);
     fclose(f);
     return 0;
 }
 
-static int leer_doc(const char *bd, const char *col, const char *doc){
+static int leer_doc(const char *bd, const char *col, const char *doc_in){
+    char doc[256];
+    normalizar_doc(doc, sizeof(doc), doc_in);
+
     char rdoc[PATH_MAX];
     if(ruta_documento(rdoc, bd, col, doc) != 0){
         fprintf(stderr, "Nombre inválido.\n");
@@ -141,6 +228,42 @@ static int leer_doc(const char *bd, const char *col, const char *doc){
     }
     fclose(f);
     return 0;
+}
+
+static int listar_bds(void){
+    // Si no existe la raíz, no hay nada que listar
+    if(!es_directorio(RAIZ)){
+        // Silencioso o informativo; aquí lo dejo informativo
+        fprintf(stderr, "No existe '%s' (no hay bases de datos aún).\n", RAIZ);
+        return 0;
+    }
+    return listar_directorios_en(RAIZ);
+}
+
+static int listar_colecciones(const char *bd){
+    char rbd[PATH_MAX];
+    if(ruta_bd(rbd, bd) != 0){
+        fprintf(stderr, "Nombre de base de datos no válido.\n");
+        return 2;
+    }
+    if(!es_directorio(rbd)){
+        fprintf(stderr, "La base de datos no existe: %s\n", bd);
+        return 1;
+    }
+    return listar_directorios_en(rbd);
+}
+
+static int listar_documentos(const char *bd, const char *col){
+    char rcol[PATH_MAX];
+    if(ruta_coleccion(rcol, bd, col) != 0){
+        fprintf(stderr, "Nombre inválido.\n");
+        return 2;
+    }
+    if(!es_directorio(rcol)){
+        fprintf(stderr, "La colección no existe: %s/%s\n", bd, col);
+        return 1;
+    }
+    return listar_documentos_md_en(rcol);
 }
 
 /* ===================== MAIN ===================== */
@@ -166,6 +289,18 @@ int main(int argc, char **argv){
     } else if(strcmp(argv[1], "leer") == 0){
         if(argc != 5){ ayuda(); return 2; }
         return leer_doc(argv[2], argv[3], argv[4]);
+
+    } else if(strcmp(argv[1], "listar_bds") == 0){
+        if(argc != 2){ ayuda(); return 2; }
+        return listar_bds();
+
+    } else if(strcmp(argv[1], "listar_colecciones") == 0){
+        if(argc != 3){ ayuda(); return 2; }
+        return listar_colecciones(argv[2]);
+
+    } else if(strcmp(argv[1], "listar_documentos") == 0){
+        if(argc != 4){ ayuda(); return 2; }
+        return listar_documentos(argv[2], argv[3]);
 
     } else {
         fprintf(stderr, "Comando no reconocido.\n");
