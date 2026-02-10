@@ -1,0 +1,8 @@
+pyproject.toml
+src/jvbdpy/__init__.py
+src/jvbdpy/client.py
+src/jvbdpy/errors.py
+src/jvbdpy.egg-info/PKG-INFO
+src/jvbdpy.egg-info/SOURCES.txt
+src/jvbdpy.egg-info/dependency_links.txt
+src/jvbdpy.egg-info/top_level.txt

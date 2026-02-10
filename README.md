@@ -8,8 +8,8 @@ El objetivo del proyecto es **entender y controlar todo el ciclo del dato**, des
 
 JVBD está escrito en **C**, funciona como una **herramienta de línea de comandos**, y organiza los datos siguiendo una jerarquía clara y explícita:
 
-- Bases de datos → directorios
-- Colecciones → subdirectorios
+- Bases de datos → directorios  
+- Colecciones → subdirectorios  
 - Documentos → archivos Markdown (`.md`)
 
 El motor **no interpreta el contenido Markdown**: lo trata como texto, permitiendo máxima flexibilidad y compatibilidad con editores, sistemas de control de versiones y flujos de trabajo basados en archivos.
@@ -20,11 +20,11 @@ El motor **no interpreta el contenido Markdown**: lo trata como texto, permitien
 
 JVBD se basa en los siguientes principios:
 
-- **Simplicidad**: no hay capas ocultas ni formatos binarios
-- **Transparencia**: todo está en el sistema de archivos
-- **Control total**: el usuario sabe dónde y cómo se guarda cada dato
-- **Formato humano**: Markdown como lenguaje de persistencia
-- **Didáctico**: ideal para aprendizaje, experimentación y prototipado
+- **Simplicidad**: no hay capas ocultas ni formatos binarios  
+- **Transparencia**: todo está en el sistema de archivos  
+- **Control total**: el usuario sabe dónde y cómo se guarda cada dato  
+- **Formato humano**: Markdown como lenguaje de persistencia  
+- **Didáctico**: ideal para aprendizaje, experimentación y prototipado  
 
 Este proyecto **no pretende competir** con motores como MySQL, PostgreSQL o MongoDB, sino **servir como motor conceptual y educativo**, y como base para experimentos más avanzados.
 
@@ -69,8 +69,8 @@ Ejemplo real:
 
 ## Requisitos
 
-- Sistema operativo tipo Unix (Linux recomendado)
-- Compilador `gcc`
+- Sistema operativo tipo Unix (Linux recomendado)  
+- Compilador `gcc`  
 - Permisos de escritura sobre `/var/jvbd`  
   (o ejecución con `sudo`)
 
@@ -112,8 +112,6 @@ Todos los comandos se ejecutan con el binario `jvbd`.
 
 ## 1. Crear una base de datos
 
-Crea una nueva base de datos (directorio).
-
 ```bash
 jvbd crear_bd <basedatos>
 ```
@@ -124,17 +122,9 @@ Ejemplo:
 jvbd crear_bd empresa
 ```
 
-Resultado en disco:
-
-```
-/var/jvbd/empresa/
-```
-
 ---
 
 ## 2. Crear una colección
-
-Crea una colección dentro de una base de datos.
 
 ```bash
 jvbd crear_coleccion <basedatos> <coleccion>
@@ -146,17 +136,9 @@ Ejemplo:
 jvbd crear_coleccion empresa clientes
 ```
 
-Resultado:
-
-```
-/var/jvbd/empresa/clientes/
-```
-
 ---
 
 ## 3. Insertar un documento
-
-Crea o sobrescribe un documento Markdown dentro de una colección.
 
 ```bash
 jvbd insertar <basedatos> <coleccion> <documento> "<contenido_markdown>"
@@ -168,66 +150,20 @@ Notas importantes:
 * El motor crea automáticamente `<documento>.md`
 * También se acepta `documento.md` (se normaliza internamente)
 
-Ejemplo:
-
-```bash
-jvbd insertar empresa clientes cliente1 "# cliente1
----
-nombre: Jose Vicente
-email: jose@example.com
----
-Contenido libre en Markdown"
-```
-
-Resultado:
-
-```
-/var/jvbd/empresa/clientes/cliente1.md
-```
-
 ---
 
 ## 4. Leer un documento
 
-Muestra por salida estándar el contenido completo del documento.
-
 ```bash
 jvbd leer <basedatos> <coleccion> <documento>
-```
-
-Ejemplo:
-
-```bash
-jvbd leer empresa clientes cliente1
-```
-
-Salida:
-
-```markdown
-# cliente1
----
-nombre: Jose Vicente
-email: jose@example.com
----
-Contenido libre en Markdown
 ```
 
 ---
 
 ## 5. Listar todas las bases de datos
 
-Muestra todas las bases de datos disponibles en el gestor.
-
 ```bash
 jvbd listar_bds
-```
-
-Ejemplo de salida:
-
-```text
-empresa
-blog
-escuela
 ```
 
 ---
@@ -238,45 +174,13 @@ escuela
 jvbd listar_colecciones <basedatos>
 ```
 
-Ejemplo:
-
-```bash
-jvbd listar_colecciones empresa
-```
-
-Salida:
-
-```text
-clientes
-facturas
-proveedores
-```
-
 ---
 
 ## 7. Listar documentos de una colección
 
-Muestra todos los documentos Markdown de una colección (sin extensión).
-
 ```bash
 jvbd listar_documentos <basedatos> <coleccion>
 ```
-
-Ejemplo:
-
-```bash
-jvbd listar_documentos empresa facturas
-```
-
-Salida:
-
-```text
-factura1
-factura2
-factura2024
-```
-
-Estos nombres pueden usarse directamente con el comando `leer`.
 
 ---
 
@@ -295,17 +199,128 @@ Por razones de seguridad y portabilidad:
 
 ---
 
+# Conector oficial para Python (librería `jvbdpy`)
+
+Además del uso directo por línea de comandos, JVBD dispone de un **conector oficial para Python**, implementado como **librería importable**, que permite utilizar el motor desde aplicaciones Python de forma natural y estructurada.
+
+La librería **no reimplementa el motor**, sino que actúa como **cliente del binario `jvbd`**, manteniendo una única fuente de verdad.
+
+---
+
+## Filosofía del conector Python
+
+* El motor en C sigue siendo el núcleo del sistema
+* Python actúa como **capa de alto nivel**
+* No hay duplicación de lógica
+* El backend sigue siendo Markdown + sistema de archivos
+* La API Python refleja fielmente el lenguaje JVBD
+
+---
+
+## Estructura de la librería Python
+
+Dentro del repositorio:
+
+```
+python/
+├── pyproject.toml
+└── src/
+    └── jvbdpy/
+        ├── __init__.py
+        ├── client.py
+        └── errors.py
+```
+
+---
+
+## Instalación del conector Python (modo desarrollo)
+
+Desde el directorio `python/`:
+
+```bash
+pip install -e .
+```
+
+El binario `jvbd` debe estar:
+
+* en el `PATH`, **o**
+* accesible mediante ruta explícita
+
+---
+
+## Uso básico desde Python
+
+```python
+from jvbdpy import JVBDClient
+
+db = JVBDClient(bin_path="jvbd")  # o "./jvbd" si no está instalado
+
+db.crear_bd("empresa")
+db.crear_coleccion("empresa", "facturas")
+
+db.insertar(
+    "empresa",
+    "facturas",
+    "factura1",
+    "# factura1\n\nContenido en Markdown"
+)
+
+contenido = db.leer("empresa", "facturas", "factura1")
+print(contenido)
+
+print(db.listar_bds())
+print(db.listar_colecciones("empresa"))
+print(db.listar_documentos("empresa", "facturas"))
+```
+
+---
+
+## API expuesta por `JVBDClient`
+
+Métodos principales:
+
+* `crear_bd(bd)`
+* `crear_coleccion(bd, coleccion)`
+* `insertar(bd, coleccion, documento, markdown)`
+* `leer(bd, coleccion, documento) -> str`
+* `listar_bds() -> list[str]`
+* `listar_colecciones(bd) -> list[str]`
+* `listar_documentos(bd, coleccion) -> list[str]`
+
+Utilidades:
+
+* `existe_bd(bd) -> bool`
+* `existe_coleccion(bd, coleccion) -> bool`
+* `existe_documento(bd, coleccion, documento) -> bool`
+
+Errores:
+
+* `JVBDError`
+* `JVBDCommandError`
+
+---
+
+## Casos de uso del conector Python
+
+* Scripts de automatización
+* Backends ligeros (Flask, FastAPI)
+* Herramientas educativas
+* Prototipos rápidos
+* Puente entre Markdown y aplicaciones
+
+---
+
 ## Estado del proyecto
 
 JVBD es un proyecto **experimental y educativo**, en evolución activa.
 
 Funcionalidades actuales:
 
-* Creación y lectura de documentos
-* Listados jerárquicos
+* Motor de bases de datos en C
 * Persistencia en Markdown
-* Controlador en C
-* Interfaz CLI en español
+* Lenguaje CLI en español
+* Listado jerárquico de datos
+* Conector oficial para Python
 
 ---
 
@@ -315,8 +330,9 @@ Funcionalidades actuales:
 * Borrado de documentos, colecciones y bases de datos
 * Metadatos automáticos (fecha, autor, hash)
 * Índices simples sobre encabezados o frontmatter
-* Conectores de alto nivel (Python, PHP)
+* Conector PHP
 * Modo servidor
+* Compilación como librería compartida (`.so`) para integración directa
 
 ---
 
@@ -333,7 +349,5 @@ Este proyecto forma parte de una línea de trabajo orientada a:
 
 **JVBD**
 *Bases de datos que se pueden leer con un editor de texto.*
-
-
 
 
